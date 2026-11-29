@@ -21,7 +21,7 @@ class AoristPracticeMigrationTests {
             original=row(s);
         }
         var flyway=Flyway.configure().dataSource(url,"sa","").cleanDisabled(true).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1); flyway.validate();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3); flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         try(var db=DriverManager.getConnection(url,"sa",""); var s=db.createStatement()) {
             assertThat(row(s)).isEqualTo(original);

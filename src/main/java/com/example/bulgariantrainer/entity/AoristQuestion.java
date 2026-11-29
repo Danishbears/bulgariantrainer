@@ -9,6 +9,8 @@ public class AoristQuestion {
     @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="session_id",nullable=false) private AoristSession session;
     @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="verb_id",nullable=false) private AoristVerb verb;
     @Column(nullable=false,length=3,updatable=false) private String person;
+    @Column(length=100,updatable=false) private String contextExerciseId;
+    @Column(length=100,updatable=false) private String contextDatasetId;
     @Column(nullable=false) private int position;
     @Lob @Column(nullable=false,updatable=false) private String snapshotJson;
     @Column(nullable=false,length=64,updatable=false) private String contentHash;
@@ -17,7 +19,12 @@ public class AoristQuestion {
     @OneToOne(mappedBy="question",fetch=FetchType.LAZY) private AoristAttempt attempt;
     protected AoristQuestion() {}
     public AoristQuestion(AoristSession session,AoristVerb verb,String person,int position,String snapshot) {
-        this.session=session; this.verb=verb; this.person=person; this.position=position;
+        this(session,verb,person,position,snapshot,null,null);
+    }
+    public AoristQuestion(AoristSession session,AoristVerb verb,String person,int position,String snapshot,
+                          String contextDatasetId,String contextExerciseId) {
+        this.session=session; this.verb=verb; this.person=person; this.position=position; this.contextExerciseId=contextExerciseId;
+        this.contextDatasetId=contextDatasetId;
         snapshotJson=snapshot; contentHash=verb.getContentHash();
     }
     public void record(AoristAttempt attempt) {

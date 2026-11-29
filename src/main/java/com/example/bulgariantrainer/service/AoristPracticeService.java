@@ -6,10 +6,12 @@ import com.example.bulgariantrainer.dto.PageResponse;
 import com.example.bulgariantrainer.entity.*;
 import com.example.bulgariantrainer.exception.AoristException;
 import com.example.bulgariantrainer.repository.*;
+import com.example.bulgariantrainer.service.AoristContextService.ResolvedExercise;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.*;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
@@ -18,12 +20,14 @@ import java.util.*;
 
 @Service
 public class AoristPracticeService {
+    private static final int MAX_CONTEXT_QUESTIONS = 10;
     private final AoristSessionRepository sessions;
     private final AoristQuestionRepository questions;
     private final AoristAttemptRepository attempts;
     private final AoristProgressRepository progress;
     private final AoristVerbRepository verbs;
     private final AoristVerbService content;
+    private final AoristContextService context;
     private final AoristValidation validation;
     private final AoristJson json;
     private final AoristQuestionPlanner planner;
@@ -34,13 +38,22 @@ public class AoristPracticeService {
 
     public AoristPracticeService(AoristSessionRepository sessions,AoristQuestionRepository questions,AoristAttemptRepository attempts,
             AoristProgressRepository progress,AoristVerbRepository verbs,AoristVerbService content,AoristValidation validation,
-            AoristJson json,AoristQuestionPlanner planner,SpacedRepetitionScheduler scheduler,PlatformTransactionManager manager) {
+            AoristJson json,AoristQuestionPlanner planner,SpacedRepetitionScheduler scheduler,PlatformTransactionManager manager,
+            AoristContextService context) {
         this.sessions=sessions; this.questions=questions; this.attempts=attempts; this.progress=progress; this.verbs=verbs;
         this.content=content; this.validation=validation; this.json=json; this.planner=planner; this.scheduler=scheduler;
-        transaction=new TransactionTemplate(manager);
+        this.context=context; transaction=new TransactionTemplate(manager);
     }
     public Settings settings(Integer size,AoristExerciseType type,List<String> persons,String aspect,String group,
                              StudyScope scope,String datasetId,Boolean allowShorter) {
+        if(type==AoristExerciseType.CONTEXT_TYPED) {
+            int requested=size==null?MAX_CONTEXT_QUESTIONS:size;
+            if(requested<1 || requested>MAX_CONTEXT_QUESTIONS) throw invalid("Context practice size must be 1–10");
+            if((persons!=null && (persons.size()!=6 || !persons.containsAll(AoristValidation.PERSONS)))
+                    || aspect!=null || group!=null || datasetId!=null || (scope!=null && scope!=StudyScope.MIXED))
+                throw invalid("Context exercises supply their own persons and verb references");
+            return new Settings(requested,type,AoristValidation.PERSONS,null,null,StudyScope.MIXED,null,false);
+        }
         int requested=size==null?20:size;
         if(requested<1 || requested>100) throw invalid("Size must be 1–100");
         List<String> selected=persons==null?List.of("1sg"):persons;
@@ -53,8 +66,15 @@ public class AoristPracticeService {
         return new Settings(requested,type==null?AoristExerciseType.TYPED:type,selected,aspect,group,
                 scope==null?StudyScope.MIXED:scope,datasetId,Boolean.TRUE.equals(allowShorter));
     }
-    @Transactional(readOnly=true)
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Availability availability(Settings settings) {
+        if(settings.exerciseType()==AoristExerciseType.CONTEXT_TYPED) {
+            var exercises=contextQueue(context.catalogForAvailability());
+            int eligible=exercises.size();
+            int distinctVerbs=(int)exercises.stream().map(item->item.verb().getId()).distinct().count();
+            return new Availability(eligible,distinctVerbs,settings.size(),Math.min(settings.size(),eligible),
+                    false,0,0,0);
+        }
         var records=verbs.findPracticeIds(settings.datasetId(),settings.aspect(),settings.studyGroup()).stream()
                 .map(verbs::findById).flatMap(Optional::stream).toList();
         Pool pool=pool(records,settings); int eligible=pool.candidates().size();
@@ -76,6 +96,7 @@ public class AoristPracticeService {
     private SessionResponse startInside(UUID requestId,Settings settings) {
         var previous=sessions.findIdByRequestId(requestId);
         if(previous.isPresent()) return resume(previous.get(),settings);
+        if(settings.exerciseType()==AoristExerciseType.CONTEXT_TYPED) return startContext(requestId,settings);
         Map<Long,AoristVerb> locked=new LinkedHashMap<>();
         for(Long id:verbs.findPracticeIds(settings.datasetId(),settings.aspect(),settings.studyGroup()))
             verbs.findForUpdate(id).filter(v->matches(v,settings)).ifPresent(v->locked.put(id,v));
@@ -90,9 +111,31 @@ public class AoristPracticeService {
         for(int i=0;i<planned.size();i++) {
             var item=planned.get(i);
             List<Option> options=settings.exerciseType()==AoristExerciseType.MULTIPLE_CHOICE?planner.choices(item.content(),item.person()):List.of();
-            questions.save(new AoristQuestion(session,locked.get(item.verbId()),item.person(),i+1,json.write(new Snapshot(1,item.content(),options))));
+            questions.save(new AoristQuestion(session,locked.get(item.verbId()),item.person(),i+1,json.write(new Snapshot(1,item.content(),options,null))));
         }
         questions.flush(); return state(session);
+    }
+    private SessionResponse startContext(UUID requestId,Settings settings) {
+        var catalog=context.lockCatalogForPractice();
+        var eligible=contextQueue(catalog.exercises());
+        var planned=catalog.bundledOnly()?eligible.stream().limit(settings.size()).toList():planner.sample(eligible,settings.size());
+        if(planned.isEmpty()) throw conflict("EMPTY_AORIST_CONTEXT_QUEUE","No active context exercises");
+        var session=sessions.saveAndFlush(new AoristSession(requestId,json.write(settings),settings.exerciseType(),planned.size(),now()));
+        for(int i=0;i<planned.size();i++) {
+            var item=planned.get(i);
+            var exercise=item.exercise();
+            var snapshot=new Snapshot(2,content.response(item.verb()).entry(),List.of(),exercise);
+            questions.save(new AoristQuestion(session,item.verb(),exercise.person(),i+1,json.write(snapshot),item.datasetId(),exercise.id()));
+        }
+        questions.flush(); return state(session);
+    }
+    private List<ResolvedExercise> contextQueue(List<ResolvedExercise> entries) {
+        var active=entries.stream().filter(item->!item.verb().isArchived()).toList();
+        for(var item:active) {
+            if(item.verb().getReflexiveParticle()!=null)
+                throw conflict("AORIST_CONTEXT_REFLEXIVE_VERB","Context exercise "+item.exercise().id()+" requires a non-reflexive verb");
+        }
+        return active;
     }
     private boolean matches(AoristVerb v,Settings s) {
         return !v.isArchived() && (s.aspect()==null || s.aspect().equals(v.getAspect()))
@@ -158,7 +201,7 @@ public class AoristPracticeService {
         return state(session);
     }
     private void validateSubmission(AoristSession s,AnswerRequest r) {
-        if(s.getExerciseType()==AoristExerciseType.TYPED) {
+        if(s.getExerciseType()!=AoristExerciseType.MULTIPLE_CHOICE) {
             if(r.answer()==null || r.answer().length()>4000 || AoristAnswerNormalizer.key(r.answer()).isEmpty() || r.optionId()!=null)
                 throw invalid("Typed recall requires a nonblank answer and no option ID");
         } else if(r.answer()!=null || r.optionId()==null) throw invalid("Multiple choice requires only an option ID");
@@ -166,6 +209,8 @@ public class AoristPracticeService {
     @Transactional
     public SessionResponse reveal(long id,QuestionRequest request) {
         AoristSession session=session(id); AoristQuestion question=question(session,request.questionId());
+        if(session.getExerciseType()==AoristExerciseType.CONTEXT_TYPED)
+            throw conflict("AORIST_CONTEXT_ANSWER_REQUIRED","Submit a typed answer to see the completed sentence");
         if(question.getAttempt()!=null) {
             if(question.getAttempt().getOutcome()==AoristOutcome.REVEALED) return state(session);
             throw conflict("ANSWER_ALREADY_SUBMITTED","Feedback is already saved");
@@ -173,14 +218,17 @@ public class AoristPracticeService {
         requireCurrentActive(session,question); record(session,question,null,null,AoristOutcome.REVEALED); return state(session);
     }
     private void record(AoristSession session,AoristQuestion question,String answer,UUID optionId,AoristOutcome outcome) {
-        AoristVerb verb=verbs.findForUpdate(question.getVerb().getId()).orElseThrow();
-        AoristProgress row=progress.findByVerbIdAndPersonAndExerciseType(verb.getId(),question.getPerson(),session.getExerciseType())
-                .orElseGet(()->new AoristProgress(verb,question.getPerson(),session.getExerciseType()));
-        scheduler.record(row,outcome==AoristOutcome.CORRECT); progress.save(row);
+        if(session.getExerciseType()!=AoristExerciseType.CONTEXT_TYPED) recordProgress(session,question,outcome);
         question.record(attempts.save(new AoristAttempt(question,answer,optionId,outcome,now())));
         if(outcome==AoristOutcome.CORRECT) session.recordCorrect();
         questions.flush();
         if(queue(session).stream().allMatch(q->q.getAttempt()!=null)) session.finish(false,now());
+    }
+    private void recordProgress(AoristSession session,AoristQuestion question,AoristOutcome outcome) {
+        AoristVerb verb=verbs.findForUpdate(question.getVerb().getId()).orElseThrow();
+        AoristProgress row=progress.findByVerbIdAndPersonAndExerciseType(verb.getId(),question.getPerson(),session.getExerciseType())
+                .orElseGet(()->new AoristProgress(verb,question.getPerson(),session.getExerciseType()));
+        scheduler.record(row,outcome==AoristOutcome.CORRECT); progress.save(row);
     }
     @Transactional
     public SessionResponse next(long id,QuestionRequest request) {
@@ -212,6 +260,8 @@ public class AoristPracticeService {
     public Explanation explanation(long id,long questionId) {
         AoristSession session=session(id); AoristQuestion question=question(session,questionId);
         if(question.getAttempt()==null) throw conflict("ANSWER_REQUIRED","Submit or reveal before requesting explanations");
+        if(session.getExerciseType()==AoristExerciseType.CONTEXT_TYPED)
+            return new Explanation(false,null,null,null,"Перевод и пояснение доступны в результате ответа.");
         boolean pending=queue(session).stream().anyMatch(q->q.getVerb().getId().equals(question.getVerb().getId()) && q.getAttempt()==null);
         if(pending) return new Explanation(false,null,null,null,
                 "Полное пояснение и таблица будут доступны после ответа или раскрытия всех вопросов этого глагола. Пропущенные ответы остаются скрытыми.");
@@ -236,7 +286,7 @@ public class AoristPracticeService {
         Question current=session.getStatus()==SessionStatus.ABANDONED?null:queue.stream().filter(q->q.getPosition()==session.getCurrentPosition())
                 .findFirst().map(q->{
                     List<Option> options=snapshot(q).options();
-                    String notice=session.getExerciseType()==AoristExerciseType.TYPED?null:
+                    String notice=session.getExerciseType()!=AoristExerciseType.MULTIPLE_CHOICE?null:
                             options.size()<4?"Доступно вариантов: "+options.size()+". Можно выбрать ввод ответа в новом занятии.":"Выберите форму для указанного глагола, времени и лица.";
                     return new Question(q.getId(),q.getPosition(),prompt(q),options,notice,q.getRevealedAt()!=null,feedback(q));
                 }).orElse(null);
@@ -248,19 +298,28 @@ public class AoristPracticeService {
     private Snapshot snapshot(AoristQuestion q) { return json.read(q.getSnapshotJson(),Snapshot.class); }
     private List<String> accepted(AoristQuestion q) { return snapshot(q).content().forms().get(q.getPerson()); }
     private Prompt prompt(AoristQuestion q) {
-        Entry e=snapshot(q).content();
+        Snapshot original=snapshot(q);
+        Entry e=original.content();
         String label=switch(q.getPerson()) { case "1sg"->"аз"; case "2sg"->"ти"; case "3sg"->"той/тя/то"; case "1pl"->"ние"; case "2pl"->"вие"; case "3pl"->"те"; default->throw new IllegalStateException("Unsupported stored person"); };
+        if(original.context()!=null)
+            return new Prompt(e.lemma(),null,"aorist","Минало свършено време","Изъявительное наклонение",q.getPerson(),label,
+                    "Заполните пропуск формой аориста указанного глагола для указанного лица.",original.context().templateBg());
         return new Prompt(e.lemma(),e.russian(),"aorist","Минало свършено време","Изъявительное наклонение",q.getPerson(),label,
-                "Изолированная форма без подлежащего. Сохраните частицы се/си; не добавляйте местоимение.");
+                "Изолированная форма без подлежащего. Сохраните частицы се/си; не добавляйте местоимение.",null);
     }
     private Feedback feedback(AoristQuestion q) {
         AoristAttempt a=q.getAttempt(); if(a==null) return null;
-        String selected=a.getOptionId()==null?null:snapshot(q).options().stream().filter(o->o.optionId().equals(a.getOptionId())).findFirst().orElseThrow().text();
+        Snapshot original=snapshot(q);
+        String selected=a.getOptionId()==null?null:original.options().stream().filter(o->o.optionId().equals(a.getOptionId())).findFirst().orElseThrow().text();
         String message=switch(a.getOutcome()) { case CORRECT->"Верно"; case INCORRECT->"Не совпало с ответами этой карточки"; case REVEALED->"Ответ раскрыт. Самостоятельное воспроизведение не засчитано"; };
         String explanation=a.getOptionId()==null?"Сравнение выполнено с сохранёнными ответами для указанного глагола и лица.":
                 "Оценка относится к этому вопросу. Другой вариант может быть существующей болгарской формой; выбор не равен самостоятельному вводу.";
         // Notes, source URLs and other persons can expose later questions for this verb.
-        return new Feedback(a.getOutcome(),a.getUserAnswer(),a.getOptionId(),selected,message,explanation,accepted(q));
+        var accepted=original.content().forms().get(q.getPerson());
+        var exercise=original.context();
+        String completed=exercise==null?null:exercise.templateBg().replace(AoristContextService.BLANK,accepted.getFirst());
+        return new Feedback(a.getOutcome(),a.getUserAnswer(),a.getOptionId(),selected,message,explanation,accepted,
+                completed,exercise==null?null:exercise.translationRu(),exercise==null?null:exercise.feedbackRu());
     }
     private AoristSession session(long id) { return sessions.findForUpdate(id).orElseThrow(()->new AoristException(404,"SESSION_NOT_FOUND","Aorist session not found")); }
     private List<AoristQuestion> queue(AoristSession session) { return questions.findBySessionIdOrderByPositionAsc(session.getId()); }

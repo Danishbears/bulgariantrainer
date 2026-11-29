@@ -1,0 +1,62 @@
+{
+  "format": "bulgariantrainer.aorist-context",
+  "formatVersion": 1,
+  "datasetId": "bg-aorist-context-pilot",
+  "datasetRevision": 1,
+  "verbDatasetId": "bg-aorist-core-40",
+  "verbDatasetRevision": 1,
+  "language": "bg",
+  "translationLanguage": "ru",
+  "entries": [
+    {
+      "id": "bgctx-001",
+      "verbId": "bgaor-034",
+      "person": "1sg",
+      "templateBg": "Тази сутрин аз ___ билков чай преди работа.",
+      "translationRu": "Сегодня утром я выпил травяной чай перед работой.",
+      "feedbackRu": "Пих — аорист от пия; пиях — имперфект."
+    },
+    {
+      "id": "bgctx-002",
+      "verbId": "bgaor-036",
+      "person": "1sg",
+      "templateBg": "Вчера на обяд аз ___ супа с хляб.",
+      "translationRu": "Вчера на обед я ел суп с хлебом."
+    },
+    {
+      "id": "bgctx-003",
+      "verbId": "bgaor-023",
+      "person": "2sg",
+      "templateBg": "Ти ___ до магазина след работа, нали?",
+      "translationRu": "Ты сходил в магазин после работы, да?"
+    },
+    {
+      "id": "bgctx-004",
+      "verbId": "bgaor-039",
+      "person": "3sg",
+      "templateBg": "На път за вкъщи тя ___ голямо куче пред магазина.",
+      "translationRu": "По дороге домой она увидела большую собаку перед магазином."
+    },
+    {
+      "id": "bgctx-005",
+      "verbId": "bgaor-022",
+      "person": "1pl",
+      "templateBg": "Преди срещата ние ___ инструкциите докрай.",
+      "translationRu": "Перед встречей мы прочитали инструкции до конца."
+    },
+    {
+      "id": "bgctx-006",
+      "verbId": "bgaor-010",
+      "person": "2pl",
+      "templateBg": "Вчера вие ___ задачата без подсказки.",
+      "translationRu": "Вчера вы решили задачу без подсказок."
+    },
+    {
+      "id": "bgctx-007",
+      "verbId": "bgaor-024",
+      "person": "3pl",
+      "templateBg": "Те ___ на гости малко след шест.",
+      "translationRu": "Они пришли в гости чуть позже шести."
+    }
+  ]
+}

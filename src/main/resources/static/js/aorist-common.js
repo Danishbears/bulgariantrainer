@@ -2,7 +2,7 @@ export const $ = id => document.getElementById(id);
 export const persons = { '1sg': 'аз — я', '2sg': 'ти — ты', '3sg': 'той/тя/то — он/она/оно', '1pl': 'ние — мы', '2pl': 'вие — вы', '3pl': 'те — они' };
 export const personCodes = ['1sg', '2sg', '3sg', '1pl', '2pl', '3pl'];
 export const aspects = { imperfective: 'Несовершенный вид', perfective: 'Совершенный вид' };
-export const types = { TYPED: 'Ввод ответа', MULTIPLE_CHOICE: 'Выбор варианта' };
+export const types = { TYPED: 'Ввод ответа', MULTIPLE_CHOICE: 'Выбор варианта', CONTEXT_TYPED: 'Аорист в контексте' };
 export const outcomes = { CORRECT: 'Верно', INCORRECT: 'Не совпало', REVEALED: 'Ответ раскрыт', SKIPPED: 'Пропущено' };
 const errors = {
   INVALID_DATASET_ID: 'Код набора: 1–100 строчных латинских букв, цифр, точек, дефисов или подчёркиваний; начните с буквы или цифры.',
@@ -20,6 +20,13 @@ const errors = {
   REVISION_DOWNGRADE_CONFIRMATION_REQUIRED: 'Для более ранней ревизии отметьте отдельное согласие на показанное понижение.',
   EMPTY_AORIST_EXPORT: 'В выбранном наборе и архивном состоянии нет записей для экспорта.', EXPORT_TOO_LARGE: 'Набор слишком велик для одного поддерживаемого JSON-файла.',
   EMPTY_AORIST_QUEUE: 'Нет доступных вопросов. Импортируйте набор или измените фильтры.', EMPTY_REVIEW_QUEUE: 'Сейчас нет вопросов с наступившим сроком повторения.', EMPTY_NEW_QUEUE: 'В этом типе упражнения нет новых вопросов для выбранных фильтров.',
+  AORIST_CONTEXT_VERBS_UNAVAILABLE: 'Набор для аориста в контексте недоступен. В разделе «Импорт и экспорт» загрузите и подтвердите набор глаголов bg-aorist-core-40 (ревизия 1).',
+  AORIST_CONTEXT_REFLEXIVE_VERB: 'В пробном упражнении нужны невозвратные глаголы. Проверьте исходный набор.',
+  INVALID_AORIST_CONTEXT: 'Набор для аориста в контексте содержит ошибки.',
+  AORIST_CONTEXT_READ_FAILED: 'Не удалось загрузить набор для аориста в контексте.',
+  EMPTY_AORIST_CONTEXT_QUEUE: 'Нет доступных предложений. Проверьте, что нужные глаголы активны.',
+  AORIST_CONTEXT_ANSWER_REQUIRED: 'Введите и проверьте форму, чтобы увидеть полное предложение.',
+  STALE_CONTEXT_PREVIEW: 'Набор упражнений или глаголов изменился. Создайте новый предпросмотр.',
   CHOICE_OPTIONS_UNAVAILABLE: 'Не хватает разных вариантов для выбора. Переключитесь на ввод ответа или измените фильтры.', SHORTER_SESSION_REQUIRED: 'Доступность изменилась. Проверьте очередь и примите сокращённое занятие.',
   SESSION_NOT_FOUND: 'Занятие не найдено. Можно начать новое.', SESSION_CLOSED: 'Занятие завершено. Восстановите результаты.', START_REQUEST_CHANGED: 'Для новых параметров нужно новое занятие.',
   ANSWER_CONFLICT: 'На вопрос уже сохранён другой ответ. Восстановите состояние.', ANSWER_REVEALED: 'Ответ уже раскрыт и не может получить самостоятельный зачёт.', ANSWER_ALREADY_SUBMITTED: 'Ответ уже сохранён. Восстановите обратную связь.',

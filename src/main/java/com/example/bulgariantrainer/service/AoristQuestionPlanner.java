@@ -19,6 +19,9 @@ public class AoristQuestionPlanner {
     public synchronized List<Candidate> plan(List<Candidate> source,int size) {
         return shuffle(shuffle(source).stream().sorted(Comparator.comparingInt(Candidate::priority)).limit(size).toList());
     }
+    public synchronized <T> List<T> sample(List<T> source, int size) {
+        return shuffle(source).stream().limit(size).toList();
+    }
     public int optionCount(Entry entry,String person) { return Math.min(4,1+distractors(entry,person).size()); }
     public synchronized List<Option> choices(Entry entry,String person) {
         var distractors=shuffle(distractors(entry,person));
