@@ -1,5 +1,6 @@
 package com.example.bulgariantrainer.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.example.bulgariantrainer.entity.*;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -19,11 +20,16 @@ public final class AoristPracticeDtos {
     public record AnswerRequest(@NotNull @Positive Long questionId,@Size(max=4000) String answer,UUID optionId) {}
     public record Option(UUID optionId,String text) {}
     /** Private persistence contract. It must never be returned directly by a controller. */
-    public record Snapshot(int version,AoristDtos.Entry content,List<Option> options) {}
-    public record Prompt(String lemma,String russianMeaning,String tense,String tenseLabel,String moodLabel,
-                         String person,String personLabel,String answerScope) {}
+    public record Snapshot(int version,AoristDtos.Entry content,List<Option> options,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) AoristContextDataset.Exercise context) {}
+    public record Prompt(String lemma,@JsonInclude(JsonInclude.Include.NON_NULL) String russianMeaning,
+                         String tense,String tenseLabel,String moodLabel,String person,String personLabel,String answerScope,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) String templateBg) {}
     public record Feedback(AoristOutcome outcome,String userAnswer,UUID selectedOptionId,String selectedOptionText,
-                           String message,String explanation,List<String> acceptedAnswers) {}
+                           String message,String explanation,List<String> acceptedAnswers,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) String completedSentenceBg,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) String translationRu,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) String feedbackRu) {}
     public record Question(long id,int position,Prompt prompt,List<Option> options,String choiceNotice,
                            boolean revealed,Feedback feedback) {}
     public record SessionResponse(long id,Settings settings,SessionStatus status,int totalQuestions,int currentPosition,

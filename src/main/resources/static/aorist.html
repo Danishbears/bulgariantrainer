@@ -16,7 +16,7 @@
 
   <section data-panel="statistics" aria-labelledby="as-title" hidden>
     <h2 id="as-title" class="view-title" tabindex="-1">Статистика аориста</h2>
-    <p class="note">Только аорист. Ввод ответа и выбор варианта учитываются отдельно. История включает архивные глаголы и незавершённые занятия. Раскрытия и пропуски не входят в число ответов или верных ответов.</p>
+    <p class="note">У каждого упражнения своя статистика. История включает архивные глаголы и незавершённые занятия. Раскрытия и пропуски не входят в число проверенных ответов.</p>
     <form id="as-filter" class="toolbar"><label>Набор (пусто — все)<input id="as-dataset" list="aorist-datasets" maxlength="100" autocapitalize="off" spellcheck="false"></label><button id="as-refresh" type="submit">Обновить</button></form>
     <p id="as-message" role="status" aria-live="polite"></p>
     <div id="as-content" aria-busy="false"></div>
@@ -27,8 +27,9 @@
     <section id="ap-settings" class="panel">
       <h3>Настройте занятие</h3>
       <form id="ap-options"><fieldset id="ap-option-fields"><div class="aorist-grid">
-        <label>Упражнение<select id="ap-type"><option value="TYPED">Ввод ответа</option><option value="MULTIPLE_CHOICE">Выбор варианта</option></select></label>
+        <label>Упражнение<select id="ap-type"><option value="TYPED">Ввод ответа</option><option value="MULTIPLE_CHOICE">Выбор варианта</option><option value="CONTEXT_TYPED">Аорист в контексте</option></select></label>
         <label>Число вопросов<input id="ap-size" type="number" min="1" max="100" value="20" required></label>
+      </div><div id="ap-standard-fields" class="aorist-grid">
         <label>Лица<select id="ap-person-mode"><option value="AZ">Только аз — для начала</option><option value="SELECTED">Выбранные лица</option><option value="ALL">Все шесть лиц</option></select></label>
         <label>Вид глагола<select id="ap-aspect"><option value="">Оба вида</option><option value="imperfective">Несовершенный</option><option value="perfective">Совершенный</option></select></label>
         <label>Учебная группа (пусто — все)<input id="ap-group" list="aorist-groups" maxlength="100"></label>
@@ -37,20 +38,21 @@
       </div><fieldset id="ap-person-fields" class="aorist-persons" hidden><legend>Какие лица практиковать</legend>
         <label><input name="ap-person" type="checkbox" value="1sg" checked>аз — я</label><label><input name="ap-person" type="checkbox" value="2sg">ти — ты</label><label><input name="ap-person" type="checkbox" value="3sg">той/тя/то — он/она/оно</label>
         <label><input name="ap-person" type="checkbox" value="1pl">ние — мы</label><label><input name="ap-person" type="checkbox" value="2pl">вие — вы</label><label><input name="ap-person" type="checkbox" value="3pl">те — они</label>
-      </fieldset><p class="note">Прогресс ввода и выбора хранится отдельно для каждого глагола и лица. Учебные группы — подсказки для изучения, а не уровни CEFR.</p><button type="submit">Проверить доступность</button></fieldset></form>
+      </fieldset><p id="ap-standard-note" class="note">Прогресс ввода и выбора хранится отдельно для каждого глагола и лица. Учебные группы — подсказки для изучения, а не уровни CEFR.</p><p id="ap-context-note" class="note" hidden>Заполните пропуск формой аориста (<span lang="bg">минало свършено време</span>) указанного глагола для указанного лица. <a href="#context-import">Импортировать упражнения</a></p><button type="submit">Проверить доступность</button></fieldset></form>
       <p id="ap-availability" role="status" aria-live="polite">Доступность ещё не проверена.</p><button id="ap-start" type="button" disabled>Начать занятие</button>
       <section class="aorist-resume" aria-labelledby="ap-resume-title"><h3 id="ap-resume-title">Продолжить занятие</h3><button id="ap-resume-last" type="button" class="secondary" hidden>Открыть сохранённое занятие</button><p id="ap-sessions-message" role="status" aria-live="polite"></p><div id="ap-sessions"></div><button id="ap-sessions-refresh" type="button" class="secondary">Обновить незавершённые занятия</button></section>
     </section>
     <section id="ap-training" class="panel" hidden aria-labelledby="ap-prompt" aria-busy="false">
       <div class="section-heading"><p id="ap-position"></p><button id="ap-end" type="button" class="secondary">Завершить досрочно</button></div><progress id="ap-progress" max="1" value="0" aria-label="Прогресс занятия"></progress>
-      <p id="ap-mode" class="badge"></p><h2 id="ap-prompt" class="aorist-prompt"><span id="ap-lemma" lang="bg"></span> — <span id="ap-meaning"></span></h2>
+      <p id="ap-mode" class="badge"></p><h2 id="ap-prompt" class="aorist-prompt"><span id="ap-lemma" lang="bg"></span><span id="ap-meaning"></span></h2>
+      <p id="ap-template" class="aorist-instruction" lang="bg" hidden></p>
       <p class="aorist-instruction">Время: <strong id="ap-tense" lang="bg"></strong></p><p class="aorist-instruction">Лицо: <strong id="ap-person" lang="bg"></strong></p><p id="ap-answer-scope" class="note"></p><div id="ap-source-audio"></div>
-      <form id="ap-answer-form"><div id="ap-typed"><label for="ap-answer">Форма на болгарском</label><input id="ap-answer" lang="bg" maxlength="4000" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="ap-keyboard-help"></div>
+      <form id="ap-answer-form"><div id="ap-typed"><label for="ap-answer">Форма на болгарском</label><input id="ap-answer" lang="bg" maxlength="4000" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="ap-template ap-keyboard-help"></div>
         <fieldset id="ap-choices" hidden><legend>Выберите форму для указанного глагола, времени и лица</legend><div id="ap-choice-options"></div><p id="ap-choice-notice" class="note"></p></fieldset>
         <p id="ap-keyboard-help" class="note">Enter — проверить; после обратной связи Enter — дальше. В вариантах используйте Tab и стрелки.</p>
         <div class="toolbar"><button id="ap-submit" type="submit">Проверить</button><button id="ap-reveal" type="button" class="secondary">Показать ответ</button></div>
       </form><p id="ap-reveal-help" class="note">Раскрытие не даёт правильного ответа в статистике: серия сбрасывается, повторение назначается через день в этом типе упражнения.</p>
-      <section id="ap-feedback" class="aorist-feedback" hidden aria-live="polite" aria-labelledby="ap-feedback-title"><h3 id="ap-feedback-title"></h3><p id="ap-submitted"></p><p id="ap-correct" lang="bg"></p><p id="ap-alternatives" lang="bg"></p><p id="ap-explanation"></p><div id="ap-answer-audio"></div><div id="ap-details"></div><button id="ap-next" type="button">Дальше</button></section>
+      <section id="ap-feedback" class="aorist-feedback" hidden aria-live="polite" aria-labelledby="ap-feedback-title"><h3 id="ap-feedback-title" tabindex="-1"></h3><p id="ap-submitted"></p><div id="ap-context-feedback"></div><p id="ap-correct" lang="bg"></p><p id="ap-alternatives" lang="bg"></p><p id="ap-explanation"></p><div id="ap-answer-audio"></div><div id="ap-details"></div><button id="ap-next" type="button">Дальше</button></section>
     </section>
     <section id="ap-results" class="panel" hidden><h2 id="ap-results-title" tabindex="-1">Результаты занятия</h2><p id="ap-result-counts"></p><p id="ap-result-accuracy"></p><h3>Ошибки и раскрытые ответы</h3><div id="ap-mistakes"></div><details><summary>Все вопросы</summary><div id="ap-all-results"></div></details><button id="ap-new" type="button">Новое занятие</button></section>
     <section id="aorist-voice-settings" class="panel" aria-label="Озвучивание"></section>
@@ -74,6 +76,35 @@
   </section>
 
   <section data-panel="import" hidden aria-labelledby="ai-title"><h2 id="ai-title" class="view-title" tabindex="-1">Импорт и экспорт аориста</h2>
+    <section id="context-import" class="panel" aria-labelledby="ac-title">
+      <h3 id="ac-title" tabindex="-1">Импорт упражнений «Аорист в контексте»</h3>
+      <p>Выберите JSON с упражнениями. Требуемый набор глаголов и его ревизия указаны в файле. Предпросмотр покажет, какие упражнения можно добавить.</p>
+      <form id="ac-upload">
+        <fieldset id="ac-upload-fields">
+          <label for="ac-file">JSON-файл с упражнениями</label>
+          <input id="ac-file" type="file" accept=".json,application/json" required>
+          <button type="submit">Предпросмотр упражнений</button>
+        </fieldset>
+      </form>
+      <p id="ac-message" role="status" tabindex="-1"></p>
+      <button id="ac-retry" type="button" class="secondary" hidden>Повторить подтверждение</button>
+      <div id="ac-preview" hidden>
+        <h4>Предпросмотр</h4>
+        <p id="ac-metadata"></p>
+        <p id="ac-counts"></p>
+        <ul id="ac-errors" hidden></ul>
+        <details id="ac-details" hidden>
+          <summary>Список упражнений</summary>
+          <ul id="ac-rows"></ul>
+        </details>
+        <button id="ac-confirm" type="button">Подтвердить импорт упражнений</button>
+      </div>
+      <div id="ac-result" hidden>
+        <h4>Результат импорта</h4>
+        <p id="ac-summary"></p>
+        <a href="#practice">Перейти к практике</a>
+      </div>
+    </section>
     <section class="panel"><h3>1. Выберите JSON</h3><p>Отдельный формат аориста, версия 1. UTF-8, до 1 МБ. Предпросмотр не меняет данные. Импорт слов, предложений и видовых пар выполняется в их разделах.</p><form id="ai-upload"><fieldset id="ai-upload-fields"><label for="ai-file">Файл с глаголами и шестью массивами форм</label><input id="ai-file" type="file" accept=".json,application/json"><button type="submit">Предпросмотр</button></fieldset></form><p id="ai-message" role="status" aria-live="polite" tabindex="-1"></p><button id="ai-retry" type="button" class="secondary" hidden>Повторить подтверждение</button></section>
     <section id="ai-preview" class="panel" hidden aria-busy="false"><h3>2. Проверьте и выберите записи</h3><p id="ai-metadata"></p><div id="ai-root-notes"></div><div id="ai-errors"></div><div id="ai-warnings"></div><p id="ai-count" role="status" aria-live="polite"></p><fieldset id="ai-preview-fields"><div class="toolbar"><button id="ai-select-new" type="button" class="secondary">Выбрать новые</button><button id="ai-select-unchanged" type="button" class="secondary">Выбрать без изменений</button><button id="ai-select-none" type="button" class="secondary">Снять выбор</button></div><p class="note">Обновления изначально не выбраны. Сравните «Было / Будет», затем отметьте нужные записи.</p><div id="ai-rows"></div><label id="ai-downgrade-label" class="aorist-check" hidden><input id="ai-downgrade" type="checkbox">Разрешаю импорт показанной более ранней ревизии источника</label></fieldset><nav class="pagination" aria-label="Страницы предпросмотра"><button id="ai-previous" type="button" class="secondary">Назад</button><span id="ai-page"></span><button id="ai-next" type="button" class="secondary">Далее</button></nav><button id="ai-confirm" type="button" disabled>Подтвердить выбранные записи</button></section>
     <section id="ai-result" class="panel" hidden><h3>Импорт завершён</h3><p id="ai-summary"></p><ul id="ai-outcomes"></ul><a href="#verbs">Открыть глаголы</a> · <a href="#practice">Перейти к практике</a></section>
@@ -84,9 +115,10 @@
     <h3>Время и вид — разные вещи</h3><p>Аорист — минало свършено време изъявительного наклонения. Он есть и у несовершенных, и у совершенных глаголов. <span lang="bg">Чета → четох</span> и <span lang="bg">прочета → прочетох</span> — отдельные учебные записи. Аорист сам по себе не означает, что результат обязательно достигнут: <span lang="bg">четох</span> не гарантирует, что текст дочитан.</p>
     <h3>Словарная форма и шесть лиц</h3><p>Заглавная форма — первое лицо единственного числа настоящего времени в словарной записи. Мы просим явно сохранённую форму аориста для аз, ти, той/тя/то, ние, вие или те. Род не добавляет отдельные формы. Формы для ти и той/тя/то часто совпадают; выбирайте ответ для указанного глагола и лица, а не угадывайте лицо по одной форме.</p>
     <h3>Частицы се и си</h3><p>Лицо показано отдельно. В поле ответа вводите изолированную форму без местоимения: <span lang="bg">облякох се</span>. Не соединяйте метку лица с ответом: полное предложение с подлежащим будет <span lang="bg">Аз се облякох</span>. Частица важна для значения; не удаляйте и не переставляйте её в учебном ответе.</p>
-    <h3>Формы могут совпадать</h3><p>Некоторые формы аориста и имперфекта совпадают по написанию. Здесь упражнение задаёт время заранее и проверяет формы этой карточки. Мы не выводим спряжение из одного окончания и не тренируем выбор времени в контексте предложения.</p>
+    <h3>Формы могут совпадать</h3><p>Некоторые формы аориста и имперфекта совпадают по написанию. В каждом упражнении время и лицо указаны заранее. Проверка использует сохранённые формы нужного лица.</p>
+    <h3>Аорист в контексте</h3><p>Заполните пропуск формой аориста (<span lang="bg">минало свършено време</span>) указанного глагола для указанного лица. Слова вроде <span lang="bg">вчера</span> помогают понять ситуацию. В живой речи выбор времени зависит от смысла высказывания. После проверки появятся полное болгарское предложение и пояснение, если оно есть. Русский перевод открывается кнопкой «Показать перевод». Пробный набор содержит только невозвратные глаголы.</p>
     <h3>Проверка и повторение</h3><p>Принимаются сохранённые варианты нужного лица. Регистр, повторные пробелы и обычные комбинируемые ударения не мешают проверке; и, й и ѝ различаются. «Не совпало» относится к ответам карточки, а не ко всем возможным болгарским формам. Группы — учебные ярлыки, не CEFR и не универсальные классы спряжения.</p><p>Ввод и выбор имеют отдельный прогресс. После раскрытия правильный ответ не засчитывается, серия сбрасывается, повтор назначается через день. Непроверенные вопросы при досрочном завершении не меняют расписание.</p>
-    <h3>Пояснения и озвучивание</h3><p>После ответа доступны принятые варианты. Если в занятии есть ещё вопросы этого глагола, полная таблица и заметка остаются скрытыми до ответа или раскрытия этих вопросов. Озвучивание включается только по вашей кнопке; отсутствие болгарского голоса не мешает учиться.</p><p>Набор содержит сведения об источниках, но не прошёл независимую лингвистическую проверку. Формы и варианты ограничены учебными записями. Упражнений с пропусками в предложениях здесь нет.</p>
+    <h3>Пояснения и озвучивание</h3><p>После ответа доступны принятые варианты. Если в занятии есть ещё вопросы этого глагола, полная таблица и заметка остаются скрытыми до ответа или раскрытия этих вопросов. Озвучивание включается только по вашей кнопке; отсутствие болгарского голоса не мешает учиться.</p><p>Набор содержит сведения об источниках, но не прошёл независимую лингвистическую проверку. Формы и варианты ограничены учебными записями.</p>
   </div></section>
   <noscript>Для работы раздела включите JavaScript. Данные хранятся в локальном приложении.</noscript>
 </main></body></html>

@@ -31,13 +31,28 @@ Open `/aorist.html` or **Аорист** in navigation for the Russian interface;
 defaults to typed recall for **аз**. Management, six-person tables, import/export,
 typed/choice practice, resume/results and help are documented in
 [AORIST_WEB.md](AORIST_WEB.md), including actual browser checks and limitations.
-Open **Аорист → Статистика** for persisted answered/correct/incorrect counts,
-due questions and performance by all six persons, separately for typed recall
-and multiple choice. Reveals and archived history are identified explicitly;
-aorist attempts are excluded from other modes' statistics. The endpoint is
+Open **Аорист → Статистика** for separate answer counts and performance by
+person in typed recall, multiple choice, and sentence context. Typed recall and
+multiple choice also show due questions and reveals. Archived history is included.
+Aorist attempts are excluded from other training areas' statistics. The endpoint is
 `GET /api/aorist-practice/statistics` with optional datasetId.
 See [AORIST_FINAL_REVIEW.md](AORIST_FINAL_REVIEW.md) for launch/import instructions,
 answer rules, source limitations, backup/migration and final verification.
+
+For typed sentence practice, open **Аорист → Практика → Аорист в контексте**.
+The [context pilot](src/main/resources/learning-materials/aorist/bulgarian_aorist_context_pilot.json)
+contains seven exercises with non-reflexive verbs. See
+[Aorist context setup and smoke test](#aorist-context-setup-and-smoke-test)
+for the browser URL, required verb import and manual verification steps.
+Use [the context import walkthrough](#import-aorist-context-exercises) to add the
+supplied 40-exercise set.
+
+Use `exerciseType=CONTEXT_TYPED` with the existing availability and session
+endpoints. See [AORIST_PRACTICE.md](AORIST_PRACTICE.md) for the request and response
+fields. `GET /api/aorist-context/pilot` serves validated prompt metadata and
+templates for the bundled pilot. Flyway V12 adds the context catalog and import
+receipts while preserving existing sessions.
+
 Aorist, aspect-pair, vocabulary and
 sentence identities/imports remain separate. Flyway V9 adds content tables without
 modifying earlier migrations; the normal stopped-file H2 backup includes them.
@@ -57,7 +72,7 @@ system fonts, and vanilla ES modules. No third-party frontend libraries or remot
 - `/aspect-pairs.html`: aspect-pair search/edit/archive, separate JSON preview/confirm,
   typed recall with meaning-specific prompts, independent schedules, resume and results.
 - `/aorist.html`: aorist verb management and six-person tables, JSON import/export,
-  typed/choice practice with separate person labels, resume/results and Russian help.
+  isolated recall, multiple choice, sentence blanks, resume/results and Russian help.
 - `/sentences.html`: sentence practice and management with approved alternatives, self-assessment, linked vocabulary, and archive.
 - `/sentence-import.html`: review and confirm the supplied sentence CSV or another matching file.
   If confirmation loses its response, edits stay locked until the exact request is retried.
@@ -86,6 +101,7 @@ Run commands from the project root so the relative database path stays consisten
 Windows PowerShell:
 
 ```powershell
+Set-Location 'D:\bulgariantrainer'  # Use your checkout path if different.
 $env:JAVA_HOME = 'C:\path\to\jdk-21'
 $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 .\mvnw.cmd --version
@@ -114,6 +130,93 @@ Health response (HTTP 200, JSON):
 ```
 
 This endpoint reports application liveness, not a database readiness probe.
+
+### Aorist context setup and smoke test
+
+After `.\mvnw.cmd spring-boot:run` starts, open
+[Аорист → Практика](http://127.0.0.1:8080/aorist.html#practice) in your browser.
+On a fresh database, open **Импорт и экспорт**, choose
+`learning-materials/aorist/bulgarian_aorist_40.json`, click **Предпросмотр**,
+select all new entries and click **Подтвердить выбранные записи**. The pilot uses
+`bg-aorist-core-40` revision 1. If that revision and the referenced forms are
+already present, skip the import. The context JSON is bundled with the app.
+
+For a smoke test with a fresh in-memory database, run these commands from the
+project root in PowerShell with `JAVA_HOME` set to JDK 21.
+
+```powershell
+.\mvnw.cmd clean verify
+& "$env:JAVA_HOME\bin\java.exe" -jar .\target\bulgariantrainer-0.0.1-SNAPSHOT.jar '--server.port=18088' '--spring.datasource.url=jdbc:h2:mem:aorist-context-smoke'
+```
+
+Open [the smoke-test trainer](http://127.0.0.1:18088/aorist.html#practice)
+and repeat the import there. The in-memory database is cleared when the
+process stops.
+
+1. In **Практика**, select **Аорист в контексте** and click **Проверить доступность**.
+   The default session offers seven questions. Start it and refresh before answering.
+   The tea sentence should still be question 1, with a blank and no graded feedback.
+2. Enter `пих` and press Enter. Expect **Верно** and
+   `Тази сутрин аз пих билков чай преди работа.` Refresh again and check that
+   the saved feedback is still visible. Click **Показать перевод** to reveal
+   `Сегодня утром я выпил травяной чай перед работой.`
+3. Continue through all seven questions and open **К результатам занятия**.
+   The remaining pilot answers in order are `ядох`, `отиде`, `видя`,
+   `прочетохме`, `решихте` and `дойдоха`.
+4. Start a new context session and enter `пиях` for the same tea sentence.
+   Expect **Не совпало с ответами этой карточки** and the completed sentence
+   with `пих`. Open **Статистика** and verify that the new attempts appear
+   under **Аорист в контексте**.
+5. Start a one-question session each in **Ввод ответа** and **Выбор варианта**.
+   Submit a typed form and a radio-button choice. Verify that each attempt
+   is counted in its own statistics section.
+
+### Import aorist context exercises
+
+1. Start the app and import the verb dataset `bg-aorist-core-40` revision 1 as
+   described above. Open [Импорт упражнений «Аорист в контексте»](http://127.0.0.1:8080/aorist.html#context-import)
+   from **Импорт и экспорт** or **Импортировать упражнения** in context practice.
+2. Choose [bulgarian_aorist_context.json](learning-materials/aorist/bulgarian_aorist_context.json)
+   and click **Предпросмотр упражнений**. With the bundled pilot enabled, expect
+   **Новых: 33**, **Без изменений: 7**, and zero conflicts or errors. You can
+   open the exercise list and return to practice at this point to verify that
+   the preview leaves the seven-question pilot in place.
+3. Click **Подтвердить импорт упражнений**. Expect **Добавлено: 33**,
+   **Без изменений: 7**, and **Всего в наборе: 40**. In **Практика** a new
+   context session can draw up to ten distinct exercises from the expanded
+   catalog. Any session already started keeps its original questions and answers.
+4. Preview and confirm the same file again. Expect **Добавлено: 0**,
+   **Без изменений: 40**, and **Всего в наборе: 40**.
+5. On a copy of the JSON file, remove the `___` from one exercise to check
+   the validation error. In a separate copy, change the translation of an
+   existing exercise and add an exercise with a new ID. Check that the conflicting
+   ID appears in the preview and confirmation is disabled for the entire file.
+6. To verify persistence, run against a disposable **file-mode** database,
+   confirm an import, stop the server, then rerun the same command and open
+   the trainer again. Re-preview the file and check that all 40 are unchanged.
+
+```powershell
+& "$env:JAVA_HOME\bin\java.exe" -jar .\target\bulgariantrainer-0.0.1-SNAPSHOT.jar '--server.port=18088' '--spring.datasource.url=jdbc:h2:file:./target/aorist-context-import-smoke/database'
+```
+
+Open [the isolated import panel](http://127.0.0.1:18088/aorist.html#context-import)
+for that test. To exercise a clean import of all 40, use a fresh disposable
+database and append `'--training.aorist.context.bundled-pilot-enabled=false'`
+to the command. Import the verb dataset into that database first. The preview
+and result should both report 40 new exercises and zero unchanged.
+
+The effective catalog retains the bundled pilot until a confirmed import for
+that context dataset records the merged set. Context IDs are scoped to their
+context dataset ID. Existing exercise content and the dataset's verb reference
+require a matching value on import. Additive imports retain the highest
+confirmed context revision. The verb dataset continues to supply accepted forms.
+
+The browser uses `POST /api/aorist-context/imports/preview` with a multipart
+`file`, followed by `POST /api/aorist-context/imports/confirm` with the preview's
+`importId`. Preview makes no database writes. A valid preview expires after
+30 minutes or a process restart. Confirmation revalidates the whole file and
+saves it in one transaction. A retry of a successful confirmation returns its
+stored receipt.
 
 ## Compile, test, and package
 

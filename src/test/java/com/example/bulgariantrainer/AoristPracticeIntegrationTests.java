@@ -237,7 +237,7 @@ class AoristPracticeIntegrationTests {
         assertThat(graded.at("/currentQuestion/feedback/explanation").asText()).contains("этому вопросу","существующей болгарской формой");
         assertThat(graded.path("correctAnswers").asInt()).isZero(); assertThat(graded.path("independentRecallCorrect").asInt()).isZero();
         assertThat(progress.findAll()).allMatch(p->p.getExerciseType()==AoristExerciseType.MULTIPLE_CHOICE && p.getCorrectAttempts()==0);
-        for(var type:AoristExerciseType.values()) {
+        for(var type:List.of(AoristExerciseType.TYPED,AoristExerciseType.MULTIPLE_CHOICE)) {
             var state=start(type,List.of("1sg"),1,false,StudyScope.NEW);
             var revealed=post(BASE+"/sessions/"+state.path("id").asLong()+"/reveal",Map.of("questionId",qid(state)),200);
             assertThat(revealed.path("answeredQuestions").asInt()).isZero(); assertThat(revealed.path("correctAnswers").asInt()).isZero();
@@ -459,7 +459,7 @@ class AoristPracticeIntegrationTests {
 
     @Test void statisticsValidateFiltersAndReturnBothEmptyExerciseTypes() throws Exception {
         var stats=getJson(BASE+"/statistics");
-        assertThat(stats.path("exercises")).hasSize(2);
+        assertThat(stats.path("exercises")).hasSize(3);
         for(var exercise:stats.path("exercises")) {
             for(String key:List.of("answered","correct","incorrect","revealed","dueForReview","dueVerbs")) assertThat(exercise.path(key).asLong()).isZero();
             assertThat(exercise.path("persons")).hasSize(6);

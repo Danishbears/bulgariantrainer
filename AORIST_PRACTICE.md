@@ -12,6 +12,36 @@ default to **typed / 1sg**, allow different persons of a verb in one session,
 and keep independent scheduled progress for **verb + person + exercise type**.
 Recognition can advance its own schedule, never the typed-recall schedule.
 
+## Sentence context
+
+Use `GET /api/aorist-practice/availability?exerciseType=CONTEXT_TYPED` and
+`POST /api/aorist-practice/sessions` with `requestId`, `exerciseType: "CONTEXT_TYPED"`
+and optional `size` between 1 and 10. The default is 10. The seven bundled
+sentences are served in pilot order until a context import is confirmed.
+New sessions then sample the effective catalog without repeats within a session.
+Each exercise supplies its own person and verb reference. Context practice
+uses the catalog directly, with no queue or grammatical filters.
+
+The bundled pilot uses `bg-aorist-core-40` revision 1 and contains only
+non-reflexive verbs. Archived verbs are excluded from new sessions. The
+availability and start endpoints check the referenced dataset revision and verb
+forms. Session creation snapshots the template, translation, optional feedback
+and accepted forms alongside the existing question state.
+
+Before submission, `currentQuestion.prompt` provides `templateBg`, `lemma`,
+`person` and `personLabel`. Submit the form through the existing `answers`
+endpoint with `questionId` and `answer`. The server uses the same normalization
+as isolated recall. Graded feedback includes `outcome`, `acceptedAnswers`,
+`completedSentenceBg` (filled with the first stored answer), `translationRu` and
+optional `feedbackRu`. Feedback is unlocked by grading a typed submission.
+Skipped questions keep their answers and translations private.
+
+Context submissions contribute to their own `CONTEXT_TYPED` entry in aorist
+statistics, optionally filtered by the referenced verb dataset. This pilot tracks
+attempts without scheduling reviews. Session IDs, position, feedback and idempotent
+submission retries use the existing persistence flow. Flyway V12 preserves
+existing sessions and scopes context questions to their dataset and exercise ID.
+
 ## Answer and prompt scope
 
 Every public question identifies the lemma, Russian meaning, `tense=aorist`,

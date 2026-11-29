@@ -4,8 +4,7 @@ import com.example.bulgariantrainer.dto.AoristDtos.*;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
-import java.nio.ByteBuffer;
-import java.nio.charset.*;
+import java.nio.charset.CharacterCodingException;
 import java.util.*;
 
 @Component
@@ -18,10 +17,8 @@ public class AoristImportParser {
     public Parsed parse(byte[] bytes) {
         if(bytes.length>MAX_BYTES) return failed("FILE_TOO_LARGE","Maximum file size is 1 MiB");
         String text;
-        try { text=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString(); }
+        try { text=AoristJson.utf8(bytes); }
         catch(CharacterCodingException e) { return failed("INVALID_UTF8","File must be valid UTF-8"); }
-        if(text.startsWith("\uFEFF")) text=text.substring(1);
         JsonNode root;
         try { root=json.tree(text); } catch(Exception e) { return failed("INVALID_JSON","Malformed JSON, duplicate object keys or trailing content"); }
         if(root==null || !root.isObject()) return failed("INVALID_DOCUMENT","Expected a JSON object");

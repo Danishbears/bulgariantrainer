@@ -6,11 +6,13 @@ import com.example.bulgariantrainer.entity.*;
 import com.example.bulgariantrainer.repository.*;
 import com.example.bulgariantrainer.service.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.mock.web.MockMultipartFile;
 import tools.jackson.databind.node.ObjectNode;
 import java.nio.file.*;
 import java.util.*;
@@ -18,7 +20,7 @@ import static org.assertj.core.api.Assertions.*;
 
 class AoristPracticeRecoveryTests {
     @TempDir Path directory;
-    @ParameterizedTest @EnumSource(AoristExerciseType.class)
+    @ParameterizedTest @EnumSource(value=AoristExerciseType.class, names={"TYPED","MULTIPLE_CHOICE"})
     void fileDatabaseRestartsRestoreSnapshotsOptionsFeedbackAndExactlyOnceSchedules(AoristExerciseType type) throws Exception {
         String url="jdbc:h2:file:"+directory.resolve(type.name()).toString().replace('\\','/')+";WRITE_DELAY=0";
         var request=new StartRequest(UUID.randomUUID(),2,type,List.of("1sg","1pl"),null,null,StudyScope.NEW,"recovery",false);
@@ -96,13 +98,92 @@ class AoristPracticeRecoveryTests {
             assertThat(context.getBean(AoristVerbRepository.class).findAll()).hasSize(1).allMatch(AoristVerb::isArchived);
         }
     }
+    @Test
+    void contextSnapshotSurvivesVerbEditsAndFileDatabaseRestart() throws Exception {
+        String url="jdbc:h2:file:"+directory.resolve("context").toString().replace('\\','/')+";WRITE_DELAY=0";
+        var request=new StartRequest(UUID.randomUUID(),null,AoristExerciseType.CONTEXT_TYPED,null,null,null,null,null,null);
+        SessionResponse first,second;
+        List<Long> originalOrder;
+        try(var app=open(url)) {
+            var imports=app.getBean(AoristImportService.class);
+            var preview=imports.preview(new MockMultipartFile("file","core.json","application/json",
+                    Files.readAllBytes(Path.of("learning-materials/aorist/bulgarian_aorist_40.json"))));
+            imports.confirm(new AoristDtos.ConfirmRequest(preview.importId(),UUID.randomUUID(),
+                    preview.entries().stream().map(e->new AoristDtos.Selection(e.externalId(),e.expectedVersion())).toList(),false));
+
+            var practice=app.getBean(AoristPracticeService.class);
+            first=practice.start(request);
+            originalOrder=app.getBean(AoristQuestionRepository.class).findBySessionIdOrderByPositionAsc(first.id()).stream()
+                    .map(AoristQuestion::getId).toList();
+            assertThat(originalOrder).hasSize(7);
+            var questionId=first.currentQuestion().id();
+            practice.answer(first.id(),new AnswerRequest(questionId,"пих",null));
+            second=practice.next(first.id(),new QuestionRequest(questionId));
+
+            var repository=app.getBean(AoristVerbRepository.class);
+            var verbId=repository.findForExport("bg-aorist-core-40").stream()
+                    .filter(v->v.getExternalId().equals("bgaor-036")).findFirst().orElseThrow().getId();
+            var verbs=app.getBean(AoristVerbService.class);
+            var verb=verbs.get(verbId);
+            var json=app.getBean(AoristJson.class);
+            var edited=(ObjectNode)json.tree(json.write(verb.entry()));
+            ((ObjectNode)edited.path("forms")).putArray("1sg").add("променена форма");
+            verbs.update(verbId,new AoristDtos.Request(verb.datasetId(),verb.version(),edited,null));
+        }
+        try(var app=open(url)) {
+            var practice=app.getBean(AoristPracticeService.class);
+            assertThat(practice.current(first.id())).isEqualTo(second);
+            assertThat(practice.start(request)).isEqualTo(second);
+            assertThat(app.getBean(AoristQuestionRepository.class).findBySessionIdOrderByPositionAsc(first.id()).stream()
+                    .map(AoristQuestion::getId).toList()).isEqualTo(originalOrder);
+            assertThat(practice.answer(first.id(),new AnswerRequest(first.currentQuestion().id(),"пих",null))).isEqualTo(second);
+            var graded=practice.answer(first.id(),new AnswerRequest(second.currentQuestion().id(),"ядох",null));
+            assertThat(graded.currentQuestion().feedback().outcome()).isEqualTo(AoristOutcome.CORRECT);
+            assertThat(graded.currentQuestion().feedback().completedSentenceBg()).isEqualTo("Вчера на обяд аз ядох супа с хляб.");
+            assertThat(graded.currentQuestion().feedback().acceptedAnswers()).containsExactly("ядох");
+            assertThat(app.getBean(AoristAttemptRepository.class).count()).isEqualTo(2);
+        }
+    }
     private SessionResponse submit(AoristPracticeService service,SessionResponse state,String answer) {
         UUID option=state.settings().exerciseType()==AoristExerciseType.TYPED?null:state.currentQuestion().options().stream()
                 .filter(o->o.text().equals(answer)).findFirst().orElseThrow().optionId();
         return service.answer(state.id(),new AnswerRequest(state.currentQuestion().id(),option==null?answer:null,option));
     }
-    private ConfigurableApplicationContext open(String url) {
+    @Test
+    void cleanContextImportAndItsReceiptSurviveRestart() throws Exception {
+        String url="jdbc:h2:file:"+directory.resolve("context-import").toString().replace('\\','/')+";WRITE_DELAY=0";
+        var file=new MockMultipartFile("file","context.json","application/json",
+                Files.readAllBytes(Path.of("learning-materials/aorist/bulgarian_aorist_context.json")));
+        UUID importId;
+        try(var app=open(url, false)) {
+            var imports=app.getBean(AoristImportService.class);
+            var verbs=imports.preview(new MockMultipartFile("file","core.json","application/json",
+                    Files.readAllBytes(Path.of("learning-materials/aorist/bulgarian_aorist_40.json"))));
+            imports.confirm(new AoristDtos.ConfirmRequest(verbs.importId(),UUID.randomUUID(),
+                    verbs.entries().stream().map(e->new AoristDtos.Selection(e.externalId(),e.expectedVersion())).toList(),false));
+            var context=app.getBean(AoristContextImportService.class);
+            var preview=context.preview(file);
+            importId=preview.importId();
+            assertThat(preview.newExercises()).isEqualTo(40);
+            assertThat(preview.unchanged()).isZero();
+            assertThat(context.confirm(importId).total()).isEqualTo(40);
+        }
+        try(var app=open(url, true)) {
+            var context=app.getBean(AoristContextImportService.class);
+            assertThat(context.confirm(importId).added()).isEqualTo(40);
+            assertThat(context.preview(file).unchanged()).isEqualTo(40);
+            var practice=app.getBean(AoristPracticeService.class);
+            var settings=practice.settings(null,AoristExerciseType.CONTEXT_TYPED,null,null,null,null,null,null);
+            assertThat(practice.availability(settings).eligibleQuestions()).isEqualTo(40);
+            var state=practice.start(new StartRequest(UUID.randomUUID(),null,AoristExerciseType.CONTEXT_TYPED,
+                    null,null,null,null,null,null));
+            assertThat(state.totalQuestions()).isEqualTo(10);
+        }
+    }
+    private ConfigurableApplicationContext open(String url) { return open(url, true); }
+    private ConfigurableApplicationContext open(String url, boolean pilotEnabled) {
         return new SpringApplicationBuilder(BulgariantrainerApplication.class).profiles("test").web(WebApplicationType.NONE)
-                .run("--spring.datasource.url="+url,"--spring.main.banner-mode=off","--training.aorist.random-seed=42");
+                .run("--spring.datasource.url="+url,"--spring.main.banner-mode=off","--training.aorist.random-seed=42",
+                        "--training.aorist.context.bundled-pilot-enabled="+pilotEnabled);
     }
 }
